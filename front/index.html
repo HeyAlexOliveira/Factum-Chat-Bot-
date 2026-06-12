@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Factum | ChatBot verificador de fatos</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: 'DM Sans', sans-serif; background: #050810; }
+    .phone-frame {
+      width: 390px; max-width: 100%; height: 100%; margin: 0 auto;
+      background: #0a0e1a; overflow-y: auto; overflow-x: hidden; position: relative;
+      box-shadow: 0 0 0 0 rgba(0,0,0,0);
+      scroll-behavior: smooth;
+    }
+    @media (min-width: 500px) {
+      .phone-frame { 
+        border-radius: 44px; 
+        height: 96%; 
+        margin-top: 2%; 
+        border: 3px solid #1e293b; 
+        box-shadow: 0 25px 50px -12px rgba(0,0,0,0.8); 
+      }
+      body { background: #050810; display: flex; align-items: center; justify-content: center; }
+    }
+    .splash-gradient { background: radial-gradient(circle at 30% 20%, #0a1628, #020617 90%); }
+    .loading-bar { background: rgba(255,255,255,0.1); border-radius: 40px; overflow: hidden; height: 4px; width: 100%; }
+    .loading-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #a855f7); border-radius: 40px; animation: load 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; width: 0%; }
+    @keyframes load { 0% { width: 0%; } 100% { width: 100%; } }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes gentlePulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+    .fade-in { animation: fadeInUp 0.4s ease forwards; }
+    .fade-in-delay { animation: fadeInUp 0.4s ease 0.1s forwards; opacity: 0; }
+    .typing-indicator span {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: #8b9bb5;
+      margin: 0 2px;
+      animation: pulse 1.4s infinite ease-in-out both;
+    }
+    .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+    .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes pulse {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+    .chat-message-user {
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      color: white;
+      border-radius: 26px 18px 6px 26px;
+      padding: 12px 18px;
+      max-width: 85%;
+      align-self: flex-end;
+      margin-left: auto;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+    .chat-message-bot {
+      background: #111827e6;
+      backdrop-filter: blur(2px);
+      border: 1px solid #2d3a5e;
+      border-radius: 18px 26px 26px 6px;
+      padding: 14px 18px;
+      max-width: 88%;
+      align-self: flex-start;
+      margin-right: auto;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      padding: 4px 12px;
+      border-radius: 40px;
+      width: fit-content;
+    }
+    .confidence-bar {
+      height: 5px;
+      background: #1e293b;
+      border-radius: 20px;
+      overflow: hidden;
+      margin: 10px 0 6px;
+    }
+    .confidence-fill {
+      height: 100%;
+      border-radius: 20px;
+      transition: width 0.5s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+    }
+    ::-webkit-scrollbar { width: 0; background: transparent; }
+    .message-enter {
+      animation: fadeInUp 0.3s ease forwards;
+    }
+    .gradient-border {
+      background: linear-gradient(135deg, #2563eb40, #a855f740);
+      border-radius: 28px;
+      padding: 1px;
+    }
+    button:active { transform: scale(0.97); transition: 0.05s; }
+    
+    .explanation-details {
+      margin-top: 8px;
+      background: #0f1422;
+      border-radius: 14px;
+      padding: 8px 12px;
+    }
+    .toast-notification {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 8px 16px;
+      border-radius: 40px;
+      font-size: 12px;
+      z-index: 100;
+      animation: fadeInUp 0.3s ease;
+    }
+    .hidden {
+      display: none;
+    }
+    .source-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: #0f1825;
+      margin-top: 8px;
+      width: fit-content;
+    }
+  </style>
+</head>
+<body class="h-full">
+<div class="phone-frame" id="app">
+  
+  <div id="splash" class="splash-gradient screen-transition" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:50;">
+    <div style="width: 85vw; max-width: 380px; margin: 0 auto; display: flex; justify-content: center; align-items: center; animation: gentlePulse 2.5s ease-in-out infinite;">
+      <img src="assets/factum.png" alt="Factum Logo" 
+           style="width: 100%; height: auto; object-fit: contain; filter: drop-shadow(0 20px 30px rgba(0,0,0,0.5));" 
+           loading="eager"
+           onerror="this.style.background='#2563eb'; this.style.borderRadius='32px'; this.style.padding='12px'; this.src=''; this.style.width='200px'; this.style.height='200px';">
+    </div>
+    <p style="color:#cbd5e1; font-size: 16px; margin-top: 24px; font-weight: 500; letter-spacing: 0.3px;">A verdade por trás da informação.</p>
+    <div style="position: absolute; bottom: 70px; width: 220px; display: flex; flex-direction: column; align-items: center; gap: 12px;">
+      <div class="loading-bar"><div class="loading-fill"></div></div>
+      <p style="color:#5b6e8c; font-size: 12px; font-weight: 500;">Carregando Factum AI...</p>
+    </div>
+  </div>
+
+  <div id="home" class="screen-transition" style="opacity:0; display:none; flex-direction:column; height:100%; background: #0a0e1a;">
+    <header style="padding: 20px 20px 8px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e2a44;">
+      <div class="flex items-center gap-2">
+        <img src="assets/factum.png" alt="Factum" 
+             style="width: 110px; height: auto; max-height: 48px; object-fit: contain;" 
+             onerror="this.style.background='#2563eb'; this.style.borderRadius='14px'; this.style.padding='6px'; this.src=''; this.style.width='100px';">
+      </div>
+      <div class="flex gap-2">
+        <button id="clearChatBtn" style="background:#1f2937; border:none; border-radius:40px; padding:6px 12px; font-size:11px; font-weight:600; color:#cbd5e6; cursor:pointer;">🗑️ Limpar chat</button>
+      </div>
+    </header>
+
+    <div id="chatContainer" style="flex:1; overflow-y: auto; padding: 20px 16px 20px 16px; display: flex; flex-direction: column; gap: 16px;">
+      <div class="chat-message-bot message-enter" style="display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-weight:700; color:#a5b4fc;">🤖 Factum Bot</span>
+          <span style="font-size:10px; color:#6b7b9b;">online</span>
+        </div>
+        <p style="color:#e2e8f0; font-size:14px; line-height:1.45; margin:0;">Olá! Sou o assistente de verificação de fatos. Envie qualquer afirmação, notícia ou rumor e eu vou analisar se é <strong style="color:#4ade80;">Verdadeiro</strong>, <strong style="color:#f87171;">Falso</strong>, <strong style="color:#fbbf24;">Parcialmente verdadeiro</strong> ou <strong style="color:#c084fc;">Misto</strong>.</p>
+        <div style="margin-top:6px; background:#1a2538; border-radius:16px; padding:6px 10px; display:inline-block; width:fit-content;">
+          <span style="color:#9ca3af; font-size:11px;">💡 Ex: "Urnas eletrônicas são fraudadas"</span>
+        </div>
+      </div>
+      <div id="typingWrapper" style="display: none;">
+        <div class="chat-message-bot" style="padding:12px 16px;">
+          <div class="typing-indicator" style="display: flex; align-items: center; gap: 8px;">
+            <span style="color:#8b9bb5; font-size:13px;">Factum está verificando</span>
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding: 12px 16px 24px 16px; background: #0a0e1a; border-top: 1px solid #1e293b;">
+      <div class="gradient-border" style="background: linear-gradient(135deg, #2563eb40, #a855f740);">
+        <div style="background:#0f1422; border-radius:28px; display:flex; align-items:flex-end; gap:8px; padding:6px 6px 6px 18px;">
+          <textarea id="chatInput" rows="1" placeholder="Digite uma informação para verificar..." style="flex:1; background:transparent; border:none; color:white; font-size:15px; font-family:'DM Sans',sans-serif; resize:none; outline:none; padding:12px 0; max-height:100px;"></textarea>
+          <button id="sendMsgBtn" style="background:#2563eb; border:none; border-radius:40px; width:44px; height:44px; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:0.2s; box-shadow:0 2px 8px rgba(37,99,235,0.4);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+          </button>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin-top:8px; padding:0 6px;">
+        <span style="color:#5b6e8c; font-size:10px;">⚡ baseado em fontes confiáveis</span>
+        <button id="scrollToBottomBtn" style="background:#1f2937; border:none; border-radius:20px; font-size:10px; color:#94a3b8; padding:4px 12px;">↓ ir para última</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_BASE_URL = 'http://localhost:5000';
+  
+  let conversationHistory = [];
+  let isLoading = false;
+  
+  let chatContainer, typingWrapper, chatInput, sendBtn, clearChatBtn, scrollBtn;
+  
+  function scrollToBottom() {
+    if (chatContainer) {
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+  }
+  
+  function showToast(message, isError = false) {
+    const toast = document.createElement('div');
+    toast.className = 'toast-notification';
+    toast.style.background = isError ? '#7f1a1a' : '#1e293b';
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+  }
+  
+  function getSourceIcon(source) {
+    if (source === 'Google Fact Check Tools API') return '🔵';
+    if (source === 'Governo Federal') return '🏛️';
+    if (source === 'Dataset eleitoral local') return '📊';
+    if (source === 'Factum ML (IA treinada)') return '🤖';
+    if (source === 'Aos Fatos' || source === 'Lupa') return '📰';
+    return '🔍';
+  }
+  
+  function getSourceLabel(source) {
+    if (source === 'Google Fact Check Tools API') return 'Google Fact Check API (verificadores profissionais)';
+    if (source === 'Governo Federal') return 'Fonte oficial do Governo Federal';
+    if (source === 'Dataset eleitoral local') return 'Dataset local com verificações eleitorais';
+    if (source === 'Factum ML (IA treinada)') return 'Modelo de Machine Learning Factum (IA treinada)';
+    if (source === 'Aos Fatos') return 'Agência de verificação Aos Fatos';
+    if (source === 'Lupa') return 'Agência de verificação Lupa';
+    return source || 'Factum AI';
+  }
+  
+  function renderChatHistory() {
+    if (!chatContainer) return;
+    const originalTypingDisplay = typingWrapper.style.display;
+    const children = Array.from(chatContainer.children);
+    for (let child of children) {
+      if (child.id !== 'typingWrapper') {
+        child.remove();
+      }
+    }
+    
+    for (let i = 0; i < conversationHistory.length; i++) {
+      const msg = conversationHistory[i];
+      const messageDiv = createMessageElement(msg, i);
+      if (messageDiv) {
+        chatContainer.appendChild(messageDiv);
+      }
+    }
+    
+    if (typingWrapper && typingWrapper.parentNode !== chatContainer) {
+      chatContainer.appendChild(typingWrapper);
+    }
+    typingWrapper.style.display = originalTypingDisplay;
+    scrollToBottom();
+  }
+  
+  function createMessageElement(msg, index) {
+    if (msg.role === 'user') {
+      const userDiv = document.createElement('div');
+      userDiv.className = 'chat-message-user message-enter';
+      userDiv.style.maxWidth = '85%';
+      userDiv.style.wordBreak = 'break-word';
+      userDiv.innerHTML = `<p style="margin:0; font-size:14px; line-height:1.45;">${escapeHtml(msg.content.text)}</p>`;
+      return userDiv;
+    } 
+    else if (msg.role === 'bot') {
+      const botDiv = document.createElement('div');
+      botDiv.className = 'chat-message-bot message-enter';
+      botDiv.style.display = 'flex';
+      botDiv.style.flexDirection = 'column';
+      botDiv.style.gap = '8px';
+      
+      const data = msg.content;
+      
+      let statusHtml = '';
+      if (data.status) {
+        statusHtml = `<div class="status-chip" style="background:${data.bg || '#2d3748'}; color:${data.color || '#e2e8f0'};">
+                        <span style="font-weight:800;">${data.status}</span>
+                      </div>`;
+      }
+      
+      const confidenceHtml = data.confidence ? `
+        <div style="margin-top:6px;">
+          <div class="confidence-bar">
+            <div class="confidence-fill" style="width:${data.confidence}%; background:${data.color || '#3b82f6'};"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between;">
+            <span style="font-size:10px; color:#5b6e8c;">Confiança do modelo</span>
+            <span style="font-size:12px; font-weight:600; color:${data.color || '#94a3b8'};">${data.confidence}%</span>
+          </div>
+        </div>
+      ` : '';
+      
+      const detailsHtml = data.details ? `<p style="color:#9ab3d1; font-size:12px; margin:0; background:#0f1825; padding:6px 12px; border-radius:18px;">📘 ${escapeHtml(data.details)}</p>` : '';
+      
+      const sourceIcon = getSourceIcon(data.source);
+      const sourceLabel = getSourceLabel(data.source);
+      
+      const sourceHtml = data.source ? `
+        <div class="source-badge" style="background: #0a0f1a; border-left: 3px solid ${data.color || '#3b82f6'};">
+          <span style="font-size:14px;">${sourceIcon}</span>
+          <span style="color:#6b7f9f; font-size:10px;">origem:</span>
+          <span style="color:#a5b4fc; font-size:10px; font-weight:500;">${sourceLabel}</span>
+        </div>
+      ` : '';
+      
+      botDiv.innerHTML = `
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-weight:700; color:#a5b4fc;">🤖 Factum</span>
+          <span style="font-size:10px; color:#6b7b9b;">analisado</span>
+        </div>
+        <div style="margin-bottom:4px;"><span style="color:#e2e8f0; font-weight:500;">🔍 Verificação:</span></div>
+        ${statusHtml}
+        ${confidenceHtml}
+        ${detailsHtml}
+        ${sourceHtml}
+        <p style="color:#b9c7dd; font-size:11px; margin:6px 0 0 0; border-left:2px solid ${data.color || '#3b82f6'}; padding-left:10px;">“${escapeHtml(data.originalClaim || data.claimPreview || '…')}”</p>
+      `;
+      
+      return botDiv;
+    }
+    return null;
+  }
+  
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>]/g, function(m) {
+      if (m === '&') return '&amp;';
+      if (m === '<') return '&lt;';
+      if (m === '>') return '&gt;';
+      return m;
+    }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+      return c;
+    });
+  }
+  
+  function addMessage(role, content, rawUserText = '') {
+    conversationHistory.push({ role, content, rawUserText });
+    renderChatHistory();
+  }
+  
+  async function callBackendAPI(query) {
+    const response = await fetch(`${API_BASE_URL}/api/verify/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ claim: query })
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    return transformBackendResponse(data, query);
+  }
+  
+  function transformBackendResponse(backendData, originalClaim) {
+    const resultMap = {
+      'verdadeiro': { status: 'Verdadeiro', color: '#22c55e', bg: '#14532d' },
+      'falso': { status: 'Falso', color: '#ef4444', bg: '#7f1a1a' },
+      'parcialmente_verdadeiro': { status: 'Parcialmente Verdadeiro', color: '#f59e0b', bg: '#78350f' },
+      'misto': { status: 'Misto', color: '#c084fc', bg: '#4c1d95' },
+      'indeterminado': { status: 'Indeterminado', color: '#94a3b8', bg: '#1e293b' }
+    };
+    const resultKey = backendData.result || 'indeterminado';
+    const resultData = resultMap[resultKey] || resultMap.indeterminado;
+    const confidence = Math.round((backendData.confidence || 0.5) * 100);
+    
+    let explanation = '';
+    let sourceDisplay = '';
+    
+    if (backendData.source === 'Google Fact Check Tools API') {
+      sourceDisplay = 'Google Fact Check Tools API';
+      explanation = 'Esta afirmação foi encontrada na base da Google Fact Check Tools API, que agrega verificações de fontes confiáveis como Aos Fatos, Lupa e agências de checagem.';
+    } 
+    else if (backendData.source === 'Governo Federal') {
+      sourceDisplay = 'Governo Federal';
+      explanation = 'Esta informação foi validada contra fontes oficiais do Governo Federal do Brasil.';
+    } 
+    else if (backendData.source === 'Dataset eleitoral local') {
+      sourceDisplay = 'Dataset eleitoral local';
+      explanation = 'Verificação similar encontrada no dataset eleitoral local, coletado via factcheckexplorer com keywords eleitorais.';
+    } 
+    else if (backendData.source === 'Modelo de Machine Learning local' || backendData.source === 'Factum ML') {
+      sourceDisplay = 'Factum ML (IA treinada)';
+      explanation = `Classificação gerada pelo modelo de Machine Learning com ${confidence}% de confiança. ${confidence >= 75 ? 'O modelo está confiante nesta classificação.' : 'A confiança está abaixo do ideal. Considere buscar fontes adicionais.'}`;
+    }
+    else if (backendData.publisher === 'Aos Fatos' || backendData.publisher === 'Lupa') {
+      sourceDisplay = backendData.publisher;
+      explanation = `Verificação realizada pela agência ${backendData.publisher}.`;
+    }
+    else {
+      sourceDisplay = 'Nenhuma fonte encontrada';
+      explanation = 'Não foi possível encontrar uma verificação confiável para esta afirmação nas fontes consultadas.';
+    }
+    
+    return {
+      status: resultData.status,
+      color: resultData.color,
+      bg: resultData.bg,
+      confidence: confidence,
+      details: explanation,
+      source: sourceDisplay,
+      publisher: backendData.publisher || '',
+      originalClaim: originalClaim
+    };
+  }
+  
+  async function sendMessageToBot(userText) {
+    if (!userText.trim() || isLoading) return;
+    
+    addMessage('user', { text: userText }, userText);
+    chatInput.value = '';
+    chatInput.style.height = 'auto';
+    
+    isLoading = true;
+    if (typingWrapper) typingWrapper.style.display = 'block';
+    scrollToBottom();
+    
+    try {
+      const result = await callBackendAPI(userText);
+      const botContent = {
+        status: result.status,
+        color: result.color,
+        bg: result.bg,
+        confidence: result.confidence,
+        details: result.details,
+        source: result.source,
+        publisher: result.publisher,
+        explanation: result.explanation,
+        originalClaim: userText.length > 80 ? userText.substring(0, 80) + '…' : userText,
+        claimPreview: userText
+      };
+      addMessage('bot', botContent, userText);
+      
+    } catch (error) {
+      console.error('Erro backend:', error);
+      const errorBotContent = {
+        status: 'Erro na verificação',
+        color: '#f97316',
+        bg: '#451a03',
+        confidence: 0,
+        details: 'Falha na comunicação com o servidor de verificação. Certifique-se que o backend está ativo em ' + API_BASE_URL,
+        source: 'Sistema (erro de conexão)',
+        explanation: 'O backend do Factum não está respondendo. Verifique se o servidor Flask está rodando em http://localhost:5000',
+        originalClaim: userText.length > 60 ? userText.substring(0,60)+'…' : userText
+      };
+      addMessage('bot', errorBotContent, userText);
+    } finally {
+      isLoading = false;
+      if (typingWrapper) typingWrapper.style.display = 'none';
+      scrollToBottom();
+    }
+  }
+  
+  function clearChat() {
+    if (isLoading) return;
+    conversationHistory = [];
+    conversationHistory.push({
+      role: 'bot',
+      content: {
+        status: '🤖 Conversa limpa',
+        color: '#9ca3af',
+        bg: '#1f2937',
+        confidence: null,
+        details: 'Pronto para novas verificações! Me envie uma afirmação e analisarei os fatos.',
+        source: 'Factum',
+        explanation: 'O histórico foi limpo. Você pode enviar novas afirmações para verificação.',
+        originalClaim: ''
+      }
+    });
+    renderChatHistory();
+    if (typingWrapper) typingWrapper.style.display = 'none';
+    isLoading = false;
+    scrollToBottom();
+    showToast('🧹 Chat limpo com sucesso!');
+  }
+  
+  function autoResizeTextarea(textarea) {
+    textarea.style.height = 'auto';
+    textarea.style.height = Math.min(textarea.scrollHeight, 100) + 'px';
+  }
+  
+  document.addEventListener('DOMContentLoaded', () => {
+    chatContainer = document.getElementById('chatContainer');
+    typingWrapper = document.getElementById('typingWrapper');
+    chatInput = document.getElementById('chatInput');
+    sendBtn = document.getElementById('sendMsgBtn');
+    clearChatBtn = document.getElementById('clearChatBtn');
+    scrollBtn = document.getElementById('scrollToBottomBtn');
+    
+    if (!chatContainer || !typingWrapper) return;
+    
+    conversationHistory = [];
+    conversationHistory.push({
+      role: 'bot',
+      content: {
+        status: null,
+        color: '#94a3b8',
+        bg: '#1e293b',
+        confidence: null,
+        details: 'Olá! Use o campo abaixo para enviar qualquer afirmação sobre as eleições de 2026. Eu verifico fontes confiáveis e classifico o conteúdo como Fato ou Fake, indicando também o nível de confiança da verificação.',
+        source: 'Factum AI',
+        originalClaim: '',
+        publisher: '',
+        explanation: 'O Factum verifica afirmações usando Google Fact Check API (verificadores profissionais), base de fatos confiáveis, dataset local e Machine Learning próprio (Factum ML).'
+      }
+    });
+    renderChatHistory();
+    if (typingWrapper) typingWrapper.style.display = 'none';
+    
+    const sendMessage = () => {
+      const text = chatInput.value.trim();
+      if (text && !isLoading) sendMessageToBot(text);
+    };
+    
+    sendBtn.addEventListener('click', sendMessage);
+    clearChatBtn.addEventListener('click', () => clearChat());
+    if (scrollBtn) scrollBtn.addEventListener('click', () => scrollToBottom());
+    
+    chatInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    chatInput.addEventListener('input', function() { autoResizeTextarea(this); });
+    
+    scrollToBottom();
+  });
+  
+  setTimeout(() => {
+    const splashDiv = document.getElementById('splash');
+    const homeDiv = document.getElementById('home');
+    if (splashDiv && homeDiv) {
+      splashDiv.style.opacity = '0';
+      setTimeout(() => {
+        splashDiv.style.display = 'none';
+        homeDiv.style.display = 'flex';
+        requestAnimationFrame(() => {
+          homeDiv.style.opacity = '1';
+          if (chatContainer) scrollToBottom();
+        });
+      }, 400);
+    }
+  }, 2800);
+</script>
+</body>
+</html>

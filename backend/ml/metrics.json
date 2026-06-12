@@ -1,0 +1,15 @@
+{
+  "algorithm": "Logistic Regression",
+  "dataset_size": 20942,
+  "train_size": 16753,
+  "test_size": 4189,
+  "classes": [
+    "falso",
+    "misto",
+    "verdadeiro"
+  ],
+  "accuracy": 0.9702,
+  "precision_weighted": 0.9704,
+  "recall_weighted": 0.9702,
+  "f1_weighted": 0.9701
+}

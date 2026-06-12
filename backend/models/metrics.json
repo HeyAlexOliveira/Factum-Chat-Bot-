@@ -1,0 +1,11 @@
+{
+  "algorithm": "TF-IDF + Logistic Regression",
+  "dataset_size": 18038,
+  "accuracy": 0.9998,
+  "f1_weighted": 0.9998,
+  "classes": [
+    "falso",
+    "misto",
+    "verdadeiro"
+  ]
+}
